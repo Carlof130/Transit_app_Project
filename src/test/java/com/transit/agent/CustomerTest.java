@@ -115,6 +115,37 @@ class CustomerTest {
         assertFalse(atLastTerminal.isHeadingTo(3));
     }
 
+    @Test
+    void rejectsEmptyTripAndCompletesMixedBusAndUberTrip() {
+        // Cas limite : un client sans aucune course doit être refusé
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new Customer(99, List.of(), 0, stops, metrics, FARES));
+
+        // Trajet mixte : Bus ligne 5 de 0 à 2, puis Uber de 2 à 4 (cul-de-sac)
+        Bus bus = bus(40, false);
+        UberRequests requests = new UberRequests();
+        Uber uber = new Uber("U1", map, 2, new java.util.Random(1), requests);
+        Customer customer = new Customer(1,
+                List.of(new BusRide(5, 0, 2), new com.transit.trip.UberRide(2, 4)),
+                0, stops, metrics, FARES);
+
+        while (customer.state() != Customer.State.ARRIVED && tick < 1_000) {
+            tick++;
+            bus.update(tick);
+            stops.refresh(List.of(bus));
+            requests.refresh(List.of(customer));
+            uber.update(tick);
+            customer.getOffIfArrived(tick);
+            customer.boardIfPossible(tick);
+        }
+
+        assertEquals(Customer.State.ARRIVED, customer.state());
+        assertEquals(1, metrics.transfers());
+        // Paiement = billet de bus (350) + base Uber (300) + 2 min en voiture (1 min arrêt pickup + 1 min trajet 2->4 = 120)
+        assertEquals(350 + 300 + 120, customer.paidCents());
+    }
+
+
     // ------------------------------------------------------------------ outils
 
     private Bus bus(int capacity, boolean startAtLastTerminal) {

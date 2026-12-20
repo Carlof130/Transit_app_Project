@@ -49,4 +49,29 @@ class MetricsRaceTest {
         assertEquals(2.0 / Time.TICKS_PER_SIM_MINUTE, metrics.averageWaitMinutes(), 1e-12);
         assertEquals(3.0 / Time.TICKS_PER_SIM_MINUTE, metrics.averageTripMinutes(), 1e-12);
     }
+    
+    @Test
+    void longestWaitIsNeverLostUnderContention() throws Exception {
+        Metrics metrics = new Metrics();
+        CountDownLatch startGate = new CountDownLatch(1);
+        long expectedMax = 999_999L;
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(THREADS)) {
+            for (int t = 0; t < THREADS; t++) {
+                final int threadId = t;
+                pool.submit(() -> {
+                    startGate.await();
+                    for (int i = 0; i < UPDATES_PER_THREAD; i++) {
+                        long wait = (threadId == 0 && i == UPDATES_PER_THREAD / 2) ? expectedMax : (i % 500);
+                        metrics.recordBoarding(wait);
+                    }
+                    return null;
+                });
+            }
+            startGate.countDown();
+        }
+
+        assertEquals(Time.ticksToMinutes(expectedMax), metrics.longestWaitMinutes(), 1e-12);
+    }
+
 }
