@@ -77,19 +77,39 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 
 ## 5. `agent` — les acteurs
 1. Que fait un `Bus` quand il arrive à un terminus ? Suivez `update` et `departToNextNode`.
+
+   > **Réponse :** Dans `Bus.update`, quand le bus est arrete (`movement.isIdle()`) et que `dwellTicksLeft` tombe a 0, il appelle `departToNextNode()`. Cette methode verifie si `index + direction < 0 || index + direction >= nodes.size()` : au terminus, elle inverse `direction = -direction` pour faire demi-tour puis lance `movement.headTo(...)` vers le noeud precedent/suivant.
+
 2. Dessinez la machine à états d'un `Customer` (`WAITING`, `ASSIGNED`, `IN_TRANSIT`, `ARRIVED`) :
    quelles méthodes font passer d'un état à l'autre, et qui les appelle (le client ou l'Uber) ?
 3. `Bus` et `Uber` possèdent un `Movement` au lieu d'hériter d'une classe `Vehicle`. Qu'est-ce que la
    composition apporte ici ? Qu'est-ce qu'on perdrait avec l'héritage ?
+
+   > **Réponse :** Avec la composition, `Bus` et `Uber` utilisent `Movement` juste pour se deplacer d'un noeud a l'autre sans partager une classe parente `Vehicle`. Si on avait mis de l'heritage, on aurait force deux agents completement differents (trajet fixe aller-retour vs errance et course client) dans une meme hierarchie rigide, alors qu'ils ont juste besoin du deplacement en commun.
+
 4. Expliquez la boucle de `Bus.tryBoard()`. Que se passerait-il avec `if (passengers < capacity) passengers++;`
    si deux clients montent en même temps ? Faites le scénario pas à pas.
+
+   > **Réponse :** `tryBoard()` fait une boucle `while (true)` avec `passengers.get()` puis `passengers.compareAndSet(seated, seated + 1)` pour verifier et monter en une seule operation atomique. Avec `if (passengers < capacity) passengers++;`, deux clients sur deux threads peuvent lire `passengers == 4` (capacite 5) en meme temps, entrer tous les deux dans le `if`, et faire `passengers++` deux fois, donc le bus monte a 6/5.
+
 5. Même question pour `Customer.tryClaim()` et deux Uber.
+
+   > **Réponse :** C'est pareil dans `Customer.tryClaim()` avec `state.compareAndSet(State.WAITING, State.ASSIGNED)`. Sans le CAS atomique, deux Uber libres qui verifient `state == WAITING` en meme temps pourraient tous les deux reserver le meme client et rouler vers lui en double.
+
 6. À quoi servent `VehicleView` et `CustomerView` ? Pourquoi l'interface ne lit-elle pas directement les `Bus` ?
+
+   > **Réponse :** Ce sont des `record` immuables pris en photo dans le `Snapshot` a la fin de chaque tick. L'interface (EDT de Swing) lit jamais `Bus` ou `Customer` directement parce que ces objets changent sur le thread du moteur, donc l'interface pourrait voir des donnees a moitie modifiees.
 
 ## 6. `metrics` — les compteurs
 1. Pourquoi `compteur++` sur un `long` perd-il des mises à jour quand plusieurs threads l'exécutent ?
    Décomposez l'instruction en étapes.
+
+   > **Réponse :** `compteur++` fait trois etapes separees : lire la valeur en memoire, calculer `+ 1`, puis ecrire la nouvelle valeur. Si deux threads lisent mettons `10` en meme temps, les deux calculent `11` et ecrivent `11`, faque une incrementation est perdue.
+
 2. Pourquoi `LongAdder` plutôt que `AtomicLong` ici ? Dans quel cas `AtomicLong` serait-il meilleur ?
+
+   > **Réponse :** `LongAdder` divise la contention sur plusieurs cellules internes quand beaucoup de threads ecrivent en parallele (pendant la phase des clients), alors qu'un `AtomicLong` force tous les threads a reboucler sur la meme variable. Par contre `AtomicLong` est meilleur pour garder un maximum avec `accumulateAndGet(x, Math::max)` comme `longestWaitTicks` (Q1).
+
 3. *Expérience* : lancez `MetricsRaceTest` et `BoardingRaceTest`. Remplacez temporairement le
    `LongAdder` de `delivered` par un `long` et relancez : que voyez-vous ? (Remettez le code ensuite.)
 
@@ -105,12 +125,24 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
    > **Réponse :** Elle calcule l'heure cible du prochain tick avec `nextTick += tickPeriodNanos()` et dort le temps qui reste avec `LockSupport.parkNanos(wait)`. Si le retard depasse `MAX_LAG_NANOS` (0,25 s), elle remet `nextTick = System.nanoTime()` pour arreter d'essayer de rattraper tous les ticks manques d'un coup.
 
 3. Comment le « rythme du moteur » du tableau de bord est-il mesuré ? Que signifie un rythme sous la cible ?
+
+   > **Réponse :** Dans `DashboardPanel`, le panneau compare le nombre de ticks passes depuis la derniere seconde reelle (`lastTick`, `lastMeasureNanos`) contre le rythme vise (`engine.ticksPerSecond * speed`). S'il reste sous la cible, le thread du moteur a trop de travail par tick et arrive plus a suivre la vitesse demandee.
+
 4. *Expérience* : posez un point d'arrêt dans `Customer.update` et lancez en mode Debug. Dans le
    panneau *Threads*, quels threads voyez-vous ? Lequel exécute ce code ?
 5. Faites un tableau des structures partagées (`Bus.passengers`, `Customer.state`, les compteurs de
    `Metrics`, `Simulation.snapshot`, la vitesse et la pause) : pour chacune, quels threads **écrivent**,
    quels threads **lisent**, et quel mécanisme rend l'accès sûr (`AtomicInteger`, `AtomicReference`,
    `LongAdder`, `volatile`, immuabilité) ?
+
+   > **Réponse :**
+   > | Structure | Qui écrit | Qui lit | Mécanisme |
+   > |---|---|---|---|
+   > | `Bus.passengers` | Threads clients (`parallelStream`) | Moteur / `Snapshot.capture` | `AtomicInteger` (`compareAndSet`) |
+   > | `Customer.state` | Threads Uber et clients | Moteur / `Snapshot.capture` | `AtomicReference<State>` |
+   > | Compteurs de `Metrics` | Threads clients et moteur | Moteur (`Snapshot.capture`) | `LongAdder` et `AtomicLong` |
+   > | `Simulation.snapshot` | Thread `simulation-engine` | Thread Swing (EDT) | `volatile` + `Snapshot` immuable |
+   > | `speed` et `paused` | Thread Swing (EDT) | Thread `simulation-engine` | `volatile` |
 6. Le champ `snapshot` de `Simulation` est `volatile`, mais les objets `Snapshot` ne sont jamais
    verrouillés. Pourquoi est-ce suffisant ? Que pourrait voir l'interface si le champ n'était pas
    `volatile`, ou si `Snapshot` était modifiable ?
@@ -125,6 +157,8 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 3. Qui appelle `DashboardPanel.refresh()`, sur quel thread, et à quelle fréquence ?
 4. Où afficheriez-vous une nouvelle statistique ? Suivez le chemin complet : `Metrics` →
    `Snapshot.capture` → `Snapshot.Stats` → `StudentPanel`.
+
+   > **Réponse :** On ajoute le compteur dans `Metrics`, on l'inclut dans `Snapshot.Stats` lors de `Snapshot.capture(...)` (sur le thread du moteur), puis on le lit et on l'ajoute a la liste `lines` dans `StudentPanel.refresh(Snapshot)` (sur le thread Swing).
 
 ## 9. `map` — la génération et SQLite
 1. Expliquez l'échantillonnage de Poisson de `RoadLayout.sampleIntersections`. Pourquoi les
