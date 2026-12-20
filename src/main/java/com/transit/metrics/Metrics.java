@@ -1,5 +1,5 @@
 package com.transit.metrics;
-
+import java.util.concurrent.atomic.AtomicLong;
 import com.transit.model.Time;
 import java.util.concurrent.atomic.LongAdder;
 
@@ -26,11 +26,17 @@ public final class Metrics {
     public void recordSpawn() {
         spawned.increment();
     }
+    private final AtomicLong longestWaitTicks = new AtomicLong();
 
     // TODO Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
     public void recordBoarding(long waitTicks) {
         boarded.increment();
         totalWaitTicks.add(waitTicks);
+        longestWaitTicks.accumulateAndGet(waitTicks, Math::max);
+    }
+
+    public double longestWaitMinutes() {
+        return Time.ticksToMinutes(longestWaitTicks.get());
     }
 
     /**

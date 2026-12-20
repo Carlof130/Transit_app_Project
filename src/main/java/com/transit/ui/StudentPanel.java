@@ -1,7 +1,7 @@
 package com.transit.ui;
 
 import com.transit.engine.Snapshot;
-
+import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
@@ -41,12 +41,17 @@ class StudentPanel extends JPanel {
     void refresh(Snapshot snapshot) {
         List<String> lines = new ArrayList<>();
         // TODO Q1 : plus longue attente avant de monter
+        lines.add(String.format(Locale.CANADA_FRENCH, "Plus longue attente : %.0f min",
+                snapshot.stats().longestWaitMinutes()));
         // TODO Q2 : clients en attente, ligne par ligne
         // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
         // TODO Q8 : nombre de clients qui ont abandonné
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
         // TODO Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
         // TODO Q11 : les 10 derniers événements, le plus récent en haut
+        for (var event : snapshot.recentEvents()) {
+            lines.add("[t=" + event.tick() + "] " + event.text());
+        }
         show(lines.isEmpty() ? List.of(EMPTY) : lines);
     }
 

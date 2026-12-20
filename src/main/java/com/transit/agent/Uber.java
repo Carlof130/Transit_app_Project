@@ -18,7 +18,7 @@ import java.util.Random;
  * en charge et au dépôt, le temps que le client monte ou descende.
  */
 public final class Uber implements Agent {
-
+    private final String dispatchStrategy;
     private final String id;
     private final CityMap map;
     private final Movement movement;
@@ -35,17 +35,25 @@ public final class Uber implements Agent {
     public static final int CAPACITY = 1;
 
     public Uber(String id, CityMap map, int startNode, Random random, UberRequests requests) {
+        this(id, map, startNode, random, requests, "nearest");
+    }
+
+    public Uber(String id, CityMap map, int startNode, Random random, UberRequests requests, String dispatchStrategy) {
         this.id = id;
         this.map = map;
         this.movement = new Movement(map, startNode);
         this.random = random;
         this.requests = requests;
+        this.dispatchStrategy = dispatchStrategy;
     }
-
     @Override
     public void update(long currentTick) {
         if (customer == null) {
-            claimNearestRequest();
+            if ("fifo".equals(dispatchStrategy)) {
+                claimOldestRequest();
+            } else {
+                claimNearestRequest();
+            }
         }
         if (stopTicksLeft > 0) {
             stopTicksLeft--; // arrêté le temps que le client monte ou descende
@@ -110,6 +118,17 @@ public final class Uber implements Agent {
         } while (next == previousNode && neighbors.length > 1);
         previousNode = here;
         movement.headTo(next);
+    }
+
+    private void claimOldestRequest() {
+        for (Customer candidate : requests.fifoQueue()) {
+            if (candidate.tryClaim()) {
+                customer = candidate;
+                onBoard = false;
+                driveTo(candidate.currentRide().from());
+                return;
+            }
+        }
     }
 
     public VehicleView view() {
