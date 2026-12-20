@@ -115,4 +115,22 @@ class UberTest {
         }
         assertEquals(Time.STOP_DWELL_TICKS, ticksAtPickup, "une minute simulée d'arrêt pour faire monter le client");
     }
+
+        @Test
+        void fifoStrategyServesCustomersInArrivalOrder() {
+            CityMap map = TestMaps.street();
+            Metrics metrics = new Metrics();
+            // Client 1 apparaît au tick 10 (loin au nœud 0), Client 2 apparaît au tick 20 (juste à côté au nœud 3)
+            Customer first = new Customer(1, List.of(new UberRide(0, 2)), 10, new BusStops(), metrics, FARES);
+            Customer second = new Customer(2, List.of(new UberRide(3, 2)), 20, new BusStops(), metrics, FARES);
+            UberRequests requests = new UberRequests();
+            requests.refresh(List.of(second, first));
+
+            Uber uber = new Uber("U", map, 3, new Random(1), requests, "fifo");
+            uber.update(25);
+
+            assertEquals(Customer.State.ASSIGNED, first.state(), "le premier arrivé doit être pris en premier");
+            assertEquals(Customer.State.WAITING, second.state());
+        }
+
 }

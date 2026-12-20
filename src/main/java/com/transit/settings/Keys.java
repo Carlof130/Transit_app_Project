@@ -43,4 +43,12 @@ final class Keys {
         }
         return value;
     }
+
+    String choice(String key, java.util.List<String> allowed) {
+        String raw = raw(key);
+        if (!allowed.contains(raw)) {
+            throw new IllegalArgumentException(key + " = " + raw + " : attendu parmi " + allowed);
+        }
+        return raw;
+    }
 }
