@@ -91,7 +91,42 @@ public final class CityMap {
         return Map.copyOf(index);
     }
 
-    // TODO Q5 (★) : degré moyen, intersection la plus connectée, culs-de-sac (listes d'adjacence) — voir docs/QUESTIONS.md
+    private static final int DEAD_END_DEGREE = 1;
+
+    // FAIT Q5 (★) : degré moyen, intersection la plus connectée, culs-de-sac (listes d'adjacence) — voir docs/QUESTIONS.md
+    /**
+     * Résumé statistique du graphe calculé sur les intersections uniquement (sans les points de route).
+     */
+    public record GraphSummary(double averageDegree, int mostConnectedId, int maxDegree, int deadEnds) {
+    }
+
+    /**
+     * Calcule le degré moyen, l'intersection la plus connectée et le nombre de culs-de-sac en un seul parcours.
+     */
+    public GraphSummary graphSummary() {
+        List<Integer> intersections = intersectionIds();
+        if (intersections.isEmpty()) {
+            return new GraphSummary(0.0, -1, 0, 0);
+        }
+        long degreeSum = 0;
+        int mostConnectedId = -1;
+        int maxDegree = -1;
+        int deadEnds = 0;
+        for (int id : intersections) {
+            int degree = neighbors(id).length;
+            degreeSum += degree;
+            if (degree > maxDegree) {
+                maxDegree = degree;
+                mostConnectedId = id;
+            }
+            if (degree == DEAD_END_DEGREE) {
+                deadEnds++;
+            }
+        }
+        double averageDegree = (double) degreeSum / intersections.size();
+        return new GraphSummary(averageDegree, mostConnectedId, maxDegree, deadEnds);
+    }
+
     public int width() {
         return width;
     }
