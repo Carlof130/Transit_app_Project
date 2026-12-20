@@ -21,22 +21,24 @@ import java.util.Map;
  *
  * @param waiting          les clients qui attendent un bus ou un Uber
  * @param waitingByLine    nombre de clients en attente par numéro de ligne de bus
+ * @param recentEvents     les derniers événements de la simulation
  * @param publishedAtNanos {@link System#nanoTime()} au moment de la publication
  * @param tickPeriodNanos  durée actuelle d'un tick (plus courte en avance rapide)
  */
 public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView> waiting,
-                       Map<Integer, Integer> waitingByLine, Stats stats,
+                       Map<Integer, Integer> waitingByLine, Stats stats, List<EventLog.Event> recentEvents,
                        long publishedAtNanos, long tickPeriodNanos) {
 
     public Snapshot {
         vehicles = List.copyOf(vehicles);
         waiting = List.copyOf(waiting);
         waitingByLine = Map.copyOf(waitingByLine);
+        recentEvents = List.copyOf(recentEvents);
     }
 
     /** Prend la photo du monde à la fin d'un tick. Thread du moteur seulement. */
     static Snapshot capture(long tick, List<Bus> buses, List<Uber> ubers, List<Customer> customers,
-                            Metrics metrics, long tickPeriodNanos) {
+                            Metrics metrics, List<EventLog.Event> recentEvents, long tickPeriodNanos) {
         List<VehicleView> vehicles = new ArrayList<>(buses.size() + ubers.size());
         buses.forEach(b -> vehicles.add(b.view()));
         ubers.forEach(u -> vehicles.add(u.view()));
@@ -57,11 +59,12 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
         // TODO Q3 (★) : taux d'occupation moyen des bus et bus le plus chargé — voir docs/QUESTIONS.md
         int fullBuses = (int) buses.stream().filter(Bus::isFull).count();
         Stats stats = new Stats(metrics.spawned(), customers.size() - inTransit, inTransit, metrics.delivered(),
-                metrics.transfers(), metrics.averageWaitMinutes(), metrics.averageTripMinutes(), fullBuses,
+                metrics.transfers(), metrics.averageWaitMinutes(), metrics.longestWaitMinutes(),
+                metrics.averageTripMinutes(), fullBuses,
                 metrics.busFares(), metrics.busRevenueCents(), metrics.uberFares(), metrics.uberRevenueCents(),
                 metrics.averageTripPriceCents());
 
-        return new Snapshot(tick, vehicles, waiting, waitingByLine, stats, System.nanoTime(), tickPeriodNanos);
+        return new Snapshot(tick, vehicles, waiting, waitingByLine, stats, recentEvents, System.nanoTime(), tickPeriodNanos);
     }
 
     /** Compte un client s'il attend un bus (les clients qui attendent un Uber sont ignorés). */
@@ -84,7 +87,8 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
 
     /** Les chiffres du tableau de bord à la fin du tick. Les durées sont en minutes simulées. */
     public record Stats(long spawned, long waiting, long inTransit, long delivered, long transfers,
-                        double averageWaitMinutes, double averageTripMinutes, int fullBuses,
+                        double averageWaitMinutes, double longestWaitMinutes,
+                        double averageTripMinutes, int fullBuses,
                         long busFares, long busRevenueCents, long uberFares, long uberRevenueCents,
                         double averageTripPriceCents) {
     }

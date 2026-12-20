@@ -47,6 +47,8 @@ public final class Simulation implements Runnable {
     private final Metrics metrics = new Metrics();
     private final UberRequests uberRequests = new UberRequests();
     private final CustomerSpawner spawner;
+    private final EventLog eventLog = new EventLog();
+
 
     private final int ticksPerSecond;
     private final Fares fares;
@@ -64,7 +66,7 @@ public final class Simulation implements Runnable {
         List<Integer> intersections = map.intersectionIds();
         for (int i = 1; i <= settings.fleet().ubers(); i++) {
             int start = intersections.get(random.nextInt(intersections.size()));
-            ubers.add(new Uber("UBER-" + i, map, start, random, uberRequests));
+            ubers.add(new Uber("UBER-" + i, map, start, random, uberRequests, settings.fleet().uberDispatch()));
         }
         TripPlanner planner = new TripPlanner(map, settings.customers().transferMinutes());
         spawner = new CustomerSpawner(map, planner, random, settings.customers());
@@ -130,16 +132,17 @@ public final class Simulation implements Runnable {
         // 4. Bilan (un par un)
         // TODO Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
         // TODO Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
+        eventLog.drain();
         customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
         for (List<Ride> trip : spawner.nextTrips()) {
-            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares));
+            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares, eventLog));
             metrics.recordSpawn();
         }
         publishSnapshot();
     }
 
     private void publishSnapshot() {
-        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, tickPeriodNanos());
+        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, eventLog.latest(), tickPeriodNanos());
     }
 
     private long tickPeriodNanos() {

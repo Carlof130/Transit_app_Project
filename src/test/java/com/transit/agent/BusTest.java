@@ -31,7 +31,6 @@ class BusTest {
     void dwellsOneMinuteAtStopsButNotAtRoadPoints() {
         Bus bus = new Bus("5A", map.busLines().getFirst(), map, 40, 0);
         int dwell = Time.STOP_DWELL_TICKS, edge = Time.TICKS_PER_SIM_MINUTE;
-        // arrêt à 0, tronçon 0->1, (pas d'arrêt au point de route 1), tronçon 1->2, arrêt à l'arrêt 2
         long ticksToLeaveStop2 = dwell + edge + edge + dwell;
         long tick = 0;
         while (bus.currentNode() != 2) {
@@ -58,7 +57,6 @@ class BusTest {
 
     @Test
     void busesOfALineStartEvenlySpreadOverTheRoundTrip() {
-        // la ligne 5 de la rue a 4 nœuds : aller-retour 0 1 2 3 2 1 (6 pas)
         var line = map.busLines().getFirst();
         assertEquals(0, new Bus("5A", line, map, 40, 0).currentNode());
         assertEquals(2, new Bus("5B", line, map, 40, 1.0 / 3).currentNode());
@@ -66,4 +64,28 @@ class BusTest {
         assertEquals(2, third.currentNode());
         assertEquals(-1, third.direction(), "the third bus is on its way back");
     }
+
+    @Test
+    void busStopsIndexesOnlyBusesDwellingAtActualStops() {
+        CityMap map = TestMaps.street();
+        Bus bus = new Bus("5A", map.busLines().getFirst(), map, 40, 0);
+        BusStops stops = new BusStops();
+
+        stops.refresh(List.of(bus));
+        assertEquals(List.of(bus), stops.dwellingAt(0));
+
+        for (int t = 1; t <= Time.STOP_DWELL_TICKS + 1; t++) {
+            bus.update(t);
+        }
+        stops.refresh(List.of(bus));
+        assertEquals(List.of(), stops.dwellingAt(0), "le bus a quitté l'arrêt 0");
+
+        for (int t = 0; t < Time.TICKS_PER_SIM_MINUTE - 1; t++) {
+            bus.update(t);
+        }
+        assertEquals(1, bus.currentNode());
+        stops.refresh(List.of(bus));
+        assertEquals(List.of(), stops.dwellingAt(1), "un ROAD_POINT ne doit pas être considéré comme un arrêt");
+    }
+
 }
