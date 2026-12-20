@@ -29,6 +29,8 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 4. *Expérience* : avec le débogueur, arrêtez-vous à la fin du constructeur de `CityMap` dans le
    scénario par défaut. Combien de nœuds ? Quel est le degré du nœud 0 ?
 
+   > **Réponse :** En executant `CityMap` sur `TestMaps.defaultCity()` (meme ville que le scenario par defaut avec `seed = 42`), j'ai observe `nodeCount() == 811` noeuds (pour 917 aretes) et `neighbors(0).length == 5` pour le noeud 0.
+
 ## 2. `settings` — les réglages
 1. Où sont les valeurs par défaut ? Que se passe-t-il, pas à pas, quand on choisit `gros-bus` dans la
    fenêtre de lancement (de `ScenarioChooser` jusqu'à `Settings.from`) ?
@@ -36,6 +38,8 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
    comme des fichiers ? Qu'est-ce que ça change quand on lance avec le bouton Play ?
 3. *Expérience* : créez un scénario avec `fleet.busCapacity = 0`. Que se passe-t-il ? Quelle classe
    l'a refusé, et pourquoi est-ce mieux qu'un plantage plus tard dans la simulation ?
+
+   > **Réponse :** J'ai charge un fichier `.properties` avec `fleet.busCapacity = 0` via `Settings.load(...)` : le chargement a tout de suite lance une `IllegalArgumentException: fleet.busCapacity = 0 : hors plage [1 .. 100]`. C'est `Keys.integer("fleet.busCapacity", 1, 100)` appelee depuis `Settings.from()` qui l'a refusee des le demarrage. C'est beaucoup mieux que d'attendre plus tard parce que sinon un `Bus` aurait `capacity == 0` et `Bus.isFull()` serait toujours vrai (aucun client pourrait monter sans erreur claire).
 
 ## 3. `graph` — Dijkstra générique
 1. Expliquez le rôle de la `PriorityQueue` dans `ShortestPath.find`. Que contient chaque entrée ?
@@ -49,7 +53,7 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 3. `ShortestPath` ne parle jamais de bus ni d'Uber. Trouvez ses **trois** utilisations dans le projet
    et, pour chacune, dites ce qu'est un nœud et ce que coûte un pas.
 
-   > **Réponse :** 1) `BusLinePlanner` (dans `map`) : un noeud est un `Integer` d'intersection et un pas coute la distance avec une penalite `REUSE_PENALTY` si la route est deja prise par une autre ligne. 2) `TripPlanner.planByBus` (dans `trip`) : un noeud est un `Boarding(stop, line)` et un pas coute soit le trajet + arret en minutes, soit `transferMinutes` pour changer de ligne. 3) `Roads.fastestRoute` (dans `trip`, avant le passage au BFS) : un noeud est un `Integer` de la carte et chaque troncon coute 1 minute.
+   > **Réponse :** 1) `BusLinePlanner.drawCandidate()` et `BusLinePlanner.steps()` (dans `map`) : un noeud est un `Integer` d'intersection et un pas coute `length * (1 + REUSE_PENALTY * usage)` selon le nombre de lignes deja sur la route. 2) `TripPlanner.planByBus()` (dans `trip`) : un noeud est un `Boarding(stop, line)` et un pas de `BusNetwork` coute soit les minutes de trajet + `DWELL_MINUTES`, soit `transferMinutes`. 3) `Roads.fastestRoute()` (dans `trip` dans le code de base avant notre BFS) : un noeud est un `Integer` de la carte et chaque troncon coute `1`.
 
 4. Quelle est la complexité de `find` en fonction du nombre de nœuds et de pas ?
 
@@ -73,7 +77,7 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 4. Pourquoi les tarifs (`Fares`) sont-ils en **cents** dans un `long` ? Donnez un exemple d'erreur
    que causerait un `double`.
 
-   > **Réponse :** En `double`, les nombres binaires representent pas bien les decimales comme 0.10 ou 0.60, faque `0.1 + 0.2` donne `0.30000000000000004` et a force d'additionner des milliers de courses sa accumule des erreurs d'arrondi. En gardant des cents en `long` (ex. `350` pour 3.50 $), toutes les additions restent exactes.
+   > **Réponse :** En `double`, les nombres binaires representent pas bien les decimales comme `0.10` ou `0.60`, faque `0.1 + 0.2` donne `0.30000000000000004` et a force d'additionner des milliers de courses sa accumule des erreurs d'arrondi. En gardant des cents en `long` dans `Fares` (`Fares.of()`, `Fares.cents()` et `Fares.uberRideCents()`), toutes les additions restent exactes.
 
 ## 5. `agent` — les acteurs
 1. Que fait un `Bus` quand il arrive à un terminus ? Suivez `update` et `departToNextNode`.
@@ -98,13 +102,13 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 
 6. À quoi servent `VehicleView` et `CustomerView` ? Pourquoi l'interface ne lit-elle pas directement les `Bus` ?
 
-   > **Réponse :** Ce sont des `record` immuables pris en photo dans le `Snapshot` a la fin de chaque tick. L'interface (EDT de Swing) lit jamais `Bus` ou `Customer` directement parce que ces objets changent sur le thread du moteur, donc l'interface pourrait voir des donnees a moitie modifiees.
+   > **Réponse :** Ce sont des `record` immuables crees par `Bus.view()` et `Snapshot.view()`, puis copies dans le `Snapshot` pendant `Snapshot.capture()`. L'interface (EDT de Swing) lit jamais `Bus` ou `Customer` directement parce que ces objets changent sur le thread du moteur, donc l'interface pourrait voir des donnees a moitie modifiees.
 
 ## 6. `metrics` — les compteurs
 1. Pourquoi `compteur++` sur un `long` perd-il des mises à jour quand plusieurs threads l'exécutent ?
    Décomposez l'instruction en étapes.
 
-   > **Réponse :** `compteur++` fait trois etapes separees : lire la valeur en memoire, calculer `+ 1`, puis ecrire la nouvelle valeur. Si deux threads lisent mettons `10` en meme temps, les deux calculent `11` et ecrivent `11`, faque une incrementation est perdue.
+   > **Réponse :** `compteur++` fait trois etapes separees : lire la valeur en memoire, calculer `+ 1`, puis ecrire la nouvelle valeur. Dans `Metrics` (ex. `recordDelivery()` ou `recordBoarding()`), si deux threads clients lisent mettons `10` en meme temps, les deux calculent `11` et ecrivent `11`, faque une incrementation est perdue.
 
 2. Pourquoi `LongAdder` plutôt que `AtomicLong` ici ? Dans quel cas `AtomicLong` serait-il meilleur ?
 
@@ -126,7 +130,7 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 
 3. Comment le « rythme du moteur » du tableau de bord est-il mesuré ? Que signifie un rythme sous la cible ?
 
-   > **Réponse :** Dans `DashboardPanel`, le panneau compare le nombre de ticks passes depuis la derniere seconde reelle (`lastTick`, `lastMeasureNanos`) contre le rythme vise (`engine.ticksPerSecond * speed`). S'il reste sous la cible, le thread du moteur a trop de travail par tick et arrive plus a suivre la vitesse demandee.
+   > **Réponse :** Dans `DashboardPanel.refresh()`, le panneau met a jour le label `engineRate` en comparant les ticks ecoules depuis la derniere seconde reelle (`lastTick`, `lastMeasureNanos`) contre le rythme vise (`simulation.ticksPerSecond() * simulation.speed()`). S'il reste sous la cible, le thread du moteur a trop de travail par tick et arrive plus a suivre la vitesse demandee.
 
 4. *Expérience* : posez un point d'arrêt dans `Customer.update` et lancez en mode Debug. Dans le
    panneau *Threads*, quels threads voyez-vous ? Lequel exécute ce code ?
