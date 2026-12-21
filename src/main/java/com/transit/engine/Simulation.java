@@ -51,6 +51,8 @@ public final class Simulation implements Runnable {
     private final UberRequests uberRequests = new UberRequests();
     private final CustomerSpawner spawner;
     private final EventLog eventLog = new EventLog();
+    private final Dispatcher dispatcher;
+    private final boolean centralDispatch;
 
 
     private final int ticksPerSecond;
@@ -61,7 +63,9 @@ public final class Simulation implements Runnable {
     private volatile boolean paused;
     private volatile Snapshot snapshot;
 
-    public Simulation(CityMap map, Settings settings) {
+    public Simulation(CityMap map, Dispatcher dispatcher, boolean centralDispatch, Settings settings) {
+        this.dispatcher = new Dispatcher(map);
+        this.centralDispatch = "central".equals(settings.fleet().uberDispatch());
         Random random = new Random(settings.seed());
         this.ticksPerSecond = settings.ticksPerSecond();
         this.fares = Fares.of(settings.fares());
@@ -123,8 +127,11 @@ public final class Simulation implements Runnable {
         busStops.refresh(buses);
 
         // 2. Uber (en parallèle) : les Uber libres se disputent les demandes ouvertes
-        // TODO Q12 (★★★) : un dispatcher central qui apparie Uber et clients (PriorityQueue de paires) — voir docs/QUESTIONS.md
+        // FAIT Q12 : attribution globale avant que les Uber ne roulent
         uberRequests.refresh(customers);
+        if (centralDispatch) {
+            dispatcher.dispatch(ubers, uberRequests.open());
+        }
         ubers.parallelStream().forEach(u -> u.update(tick));
 
         // 3. Clients (en parallèle), en deux temps : tout le monde descend, puis tout le monde monte.
