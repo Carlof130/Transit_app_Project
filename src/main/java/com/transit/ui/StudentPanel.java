@@ -47,6 +47,9 @@ class StudentPanel extends JPanel {
                 snapshot.stats().longestWaitMinutes()));
         // FAIT Q2 : clients en attente, ligne par ligne
         appendWaitingByLine(lines, snapshot.waitingByLine());
+        // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
+        // FAIT Q8 : nombre de clients qui ont abandonné
+        lines.add("Abandons : " + snapshot.stats().abandoned());
 // FAIT Q3 : taux d'occupation moyen des bus et bus le plus chargé
         Occupancy occupancy = snapshot.occupancy();
         lines.add(String.format(Locale.CANADA_FRENCH, "Occupation moyenne : %.0f %% — plus chargé : %s (%d/%d)",

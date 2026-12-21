@@ -130,6 +130,16 @@ public final class Uber implements Agent {
             }
         }
     }
+    /** Appelé par le Dispatcher (thread du moteur) : prend ce client s'il est encore libre. */
+    public boolean assign(Customer candidate) {
+        if (customer != null || !candidate.tryClaim()) {
+            return false;
+        }
+        customer = candidate;
+        onBoard = false;
+        driveTo(candidate.currentRide().from());
+        return true;
+    }
 
     public VehicleView view() {
         return new VehicleView(id, VehicleView.Kind.UBER, 0, movement.previousX(), movement.previousY(),
