@@ -11,6 +11,7 @@ import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.transit.engine.Occupancy;
 
 /**
  * La boîte « Vos fonctionnalités » du tableau de bord : c'est ici que les questions de
@@ -49,6 +50,12 @@ class StudentPanel extends JPanel {
         // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
         // FAIT Q8 : nombre de clients qui ont abandonné
         lines.add("Abandons : " + snapshot.stats().abandoned());
+// FAIT Q3 : taux d'occupation moyen des bus et bus le plus chargé
+        Occupancy occupancy = snapshot.occupancy();
+        lines.add(String.format(Locale.CANADA_FRENCH, "Occupation moyenne : %.0f %% — plus chargé : %s (%d/%d)",
+                occupancy.averageRate() * 100, occupancy.busiestId(),
+                occupancy.busiestPassengers(), occupancy.busiestCapacity()));
+        // TODO Q8 : nombre de clients qui ont abandonné
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
         // TODO Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
         // FAIT Q11 : les 10 derniers événements, le plus récent en haut
