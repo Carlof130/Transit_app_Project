@@ -28,6 +28,16 @@ class RoadsTest {
     }
 
     @Test
+    void fastestRouteMatchesBfsOnCrossMap() {
+        CityMap cross = TestMaps.cross();
+        List<Integer> route = Roads.fastestRoute(cross, 0, 6);
+        assertEquals(Roads.bfsRoute(cross, 0, 6), route);
+        assertEquals(0, route.getFirst());
+        assertEquals(6, route.getLast());
+        assertEquals(5, route.size());
+    }
+
+    @Test
     void matchesDijkstraLengthOnHundredRandomTrips() {
         CityMap map = TestMaps.defaultCity();
         Random rng = new Random(42);
