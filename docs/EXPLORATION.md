@@ -34,8 +34,13 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 ## 2. `settings` — les réglages
 1. Où sont les valeurs par défaut ? Que se passe-t-il, pas à pas, quand on choisit `gros-bus` dans la
    fenêtre de lancement (de `ScenarioChooser` jusqu'à `Settings.from`) ?
+
+   > **Réponse :** Les valeurs par défaut sont dans `src/main/resources/simulation.properties` (`Settings.DEFAULTS = "/simulation.properties"`). Quand on choisit `gros-bus` dans `ScenarioChooser.choose()`, `Scenarios.load("gros-bus")` ouvre `/scenarios/gros-bus.properties` avec `Resources.open(...)` puis appelle `Settings.withOverrides(reader)`. Cette méthode charge `readDefaults()`, met `fleet.busCapacity=40` par-dessus, puis `Settings.from()` vérifie les limites avec `Keys`.
+
 2. Pourquoi les scénarios sont-ils lus comme des **ressources** (`getResourceAsStream`) plutôt que
    comme des fichiers ? Qu'est-ce que ça change quand on lance avec le bouton Play ?
+
+   > **Réponse :** Avec `getResourceAsStream` dans `Resources.open()`, les fichiers `.properties` passent dans le classpath (`target/classes`) et suivent le code même dans un `.jar`. Avec le bouton Play, le jeu trouve `simulation.properties` et les scénarios sans dépendre du dossier de lancement sur le disque.
 3. *Expérience* : créez un scénario avec `fleet.busCapacity = 0`. Que se passe-t-il ? Quelle classe
    l'a refusé, et pourquoi est-ce mieux qu'un plantage plus tard dans la simulation ?
 
@@ -86,6 +91,14 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 
 2. Dessinez la machine à états d'un `Customer` (`WAITING`, `ASSIGNED`, `IN_TRANSIT`, `ARRIVED`) :
    quelles méthodes font passer d'un état à l'autre, et qui les appelle (le client ou l'Uber) ?
+
+   > **Réponse :**
+   > ```text
+   > [WAITING] --(client: tryToBoard via Bus.tryBoard)--> [IN_TRANSIT] --(client: getOffAtLastStop -> finishRide)--> [ARRIVED] (ou [WAITING] si transfert)
+   > [WAITING] --(Uber: tryClaim)--> [ASSIGNED] --(Uber: pickedUp)--> [IN_TRANSIT] --(Uber: droppedOff -> finishRide)--> [ARRIVED] (ou [WAITING])
+   > [WAITING] --(moteur: giveUp)--> [GAVE_UP]
+   > ```
+   > Côté bus, c'est le client (`Customer`) qui change son état dans `tryToBoard()` et `getOffAtLastStop()`. Côté Uber, c'est `Uber` qui appelle `tryClaim()`, `pickedUp()` et `droppedOff()`. En correspondance, `finishRide()` remet l'état à `WAITING` pour la suite du trajet.
 3. `Bus` et `Uber` possèdent un `Movement` au lieu d'hériter d'une classe `Vehicle`. Qu'est-ce que la
    composition apporte ici ? Qu'est-ce qu'on perdrait avec l'héritage ?
 
@@ -117,6 +130,8 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 3. *Expérience* : lancez `MetricsRaceTest` et `BoardingRaceTest`. Remplacez temporairement le
    `LongAdder` de `delivered` par un `long` et relancez : que voyez-vous ? (Remettez le code ensuite.)
 
+   > **Réponse :** `BoardingRaceTest` passe toujours (1/1), mais `MetricsRaceTest.noLostUpdates` plante à la ligne 44 (`expected: <800000> but was: <445385>`). Les 8 threads perdent environ 354 615 incrémentations à cause de `delivered++`. En remettant `LongAdder`, les 3 tests repassent (`Tests run: 3, Failures: 0`).
+
 ## 7. `engine` — le moteur
 1. Décrivez les 4 phases d'un tick dans `Simulation.tick()`. Lesquelles sont parallèles ? Pourquoi
    seulement celles-là ?
@@ -134,6 +149,8 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 
 4. *Expérience* : posez un point d'arrêt dans `Customer.update` et lancez en mode Debug. Dans le
    panneau *Threads*, quels threads voyez-vous ? Lequel exécute ce code ?
+
+   > **Réponse :** Dans le panneau Threads on voit le thread de l'interface Swing (`AWT-EventQueue-0`), le thread moteur `simulation-engine` créé par `Simulation.start()`, les workers `ForkJoinPool.commonPool-worker-*` du `parallelStream()` et les threads de la JVM (`Reference Handler`, `Finalizer`, `Signal Dispatcher`). Comme `Simulation.tick()` appelle directement `getOffIfArrived()` et `boardIfPossible()` via `customers.parallelStream()`, le code s'exécute sur `simulation-engine` et les workers `ForkJoinPool.commonPool-worker-*`.
 5. Faites un tableau des structures partagées (`Bus.passengers`, `Customer.state`, les compteurs de
    `Metrics`, `Simulation.snapshot`, la vitesse et la pause) : pour chacune, quels threads **écrivent**,
    quels threads **lisent**, et quel mécanisme rend l'accès sûr (`AtomicInteger`, `AtomicReference`,
