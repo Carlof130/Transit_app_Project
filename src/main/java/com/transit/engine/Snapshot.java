@@ -27,7 +27,7 @@ import java.util.Map;
  */
 public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView> waiting,
                        Map<Integer, Integer> waitingByLine, Stats stats, List<EventLog.Event> recentEvents,
-                       long publishedAtNanos, long tickPeriodNanos) {
+                       long publishedAtNanos, long tickPeriodNanos, Occupancy occupancy) {
 
     public Snapshot {
         vehicles = List.copyOf(vehicles);
@@ -56,15 +56,16 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
                 inTransit++;
             }
         }
-        // TODO Q3 (★) : taux d'occupation moyen des bus et bus le plus chargé — voir docs/QUESTIONS.md
+        // FAIT Q3 (★) : taux d'occupation moyen des bus et bus le plus chargé
         int fullBuses = (int) buses.stream().filter(Bus::isFull).count();
+        Occupancy occupancy = Occupancy.of(vehicles);
         Stats stats = new Stats(metrics.spawned(), customers.size() - inTransit, inTransit, metrics.delivered(),
                 metrics.transfers(), metrics.averageWaitMinutes(), metrics.longestWaitMinutes(),
                 metrics.averageTripMinutes(), fullBuses,
                 metrics.busFares(), metrics.busRevenueCents(), metrics.uberFares(), metrics.uberRevenueCents(),
                 metrics.averageTripPriceCents());
 
-        return new Snapshot(tick, vehicles, waiting, waitingByLine, stats, recentEvents, System.nanoTime(), tickPeriodNanos);
+        return new Snapshot(tick, vehicles, waiting, waitingByLine, stats, recentEvents, System.nanoTime(), tickPeriodNanos, occupancy);
     }
 
     /** Compte un client s'il attend un bus (les clients qui attendent un Uber sont ignorés). */
