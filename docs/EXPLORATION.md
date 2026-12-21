@@ -156,13 +156,23 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 ## 8. `ui` — l'interface
 1. Pourquoi la ville est-elle dessinée **une seule fois** dans une image (`MapRenderer`) ? Que se
    passerait-il si on redessinait les 1 000 tronçons 60 fois par seconde ?
+
+   > **Réponse :** Parce que le décor de la ville (routes, lignes, arrêts) ne change jamais pendant la simulation : `MapRenderer.render()` le dessine une seule fois dans une `BufferedImage` mise en cache dans `SimulationPanel` (redessinée seulement si la fenêtre change de taille). Si on redessinait les ~1 000 tronçons avec l'anticrénelage 60 fois par seconde sur le thread Swing, on gaspillerait du temps CPU inutilement et l'animation deviendrait saccadée.
+
 2. Comment `SimulationPanel` rend-il le mouvement fluide alors que le moteur ne tourne qu'à 20 ticks
    par seconde ? Trouvez le calcul d'`alpha`.
+
+   > **Réponse :** Dans `SimulationPanel.drawVehicles()`, on calcule la fraction de temps écoulée depuis la publication du dernier snapshot par rapport à la durée d'un tick : `double alpha = Math.clamp((double) (System.nanoTime() - snapshot.publishedAtNanos()) / snapshot.tickPeriodNanos(), 0.0, 1.0);`. Ensuite, on interpole la position affichée entre l'ancienne et la nouvelle position avec `previousX + (x - previousX) * alpha` (idem pour `y`), ce qui donne un déplacement fluide à 60 images/seconde.
+
 3. Qui appelle `DashboardPanel.refresh()`, sur quel thread, et à quelle fréquence ?
+
+   > **Réponse :** C'est le `javax.swing.Timer` créé dans le constructeur de `MainWindow` qui appelle `dashboard.refresh()`. Il tourne sur le thread de l'interface graphique Swing (*Event Dispatch Thread* / `AWT-EventQueue-0`) toutes les `16 ms` (`FRAME_MILLIS = 16`), soit environ 60 fois par seconde.
+
 4. Où afficheriez-vous une nouvelle statistique ? Suivez le chemin complet : `Metrics` →
    `Snapshot.capture` → `Snapshot.Stats` → `StudentPanel`.
 
    > **Réponse :** On ajoute le compteur dans `Metrics`, on l'inclut dans `Snapshot.Stats` lors de `Snapshot.capture(...)` (sur le thread du moteur), puis on le lit et on l'ajoute a la liste `lines` dans `StudentPanel.refresh(Snapshot)` (sur le thread Swing).
+
 
 ## 9. `map` — la génération et SQLite
 1. Expliquez l'échantillonnage de Poisson de `RoadLayout.sampleIntersections`. Pourquoi les
