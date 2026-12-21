@@ -116,4 +116,13 @@ public final class Metrics {
     private static double average(long ticks, long count) {
         return count == 0 ? 0 : (double) ticks / count / Time.TICKS_PER_SIM_MINUTE;
     }
+    private final LongAdder abandoned = new LongAdder();
+
+    public void recordAbandon() {
+        abandoned.increment();
+    }
+
+    public long abandoned() {
+        return abandoned.sum();
+    }
 }

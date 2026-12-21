@@ -30,7 +30,7 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
      *                        {@code perMinute / spawnEveryTicks}
      */
     public record Customers(double perMinute, int spawnEveryTicks, double rushHourFactor, double terminusShare,
-                            double offNetworkShare, int transferMinutes) {
+                            double offNetworkShare, int transferMinutes, int patienceMinutes) {
     }
 
     /**
@@ -91,14 +91,15 @@ public record Settings(long seed, City city, Fleet fleet, Customers customers, F
                         (int) keys.integer("fleet.busesPerLine", 1, 10),
                         (int) keys.integer("fleet.busCapacity", 1, 100),
                         (int) keys.integer("fleet.ubers", 0, 100),
-                        keys.choice("fleet.uberDispatch", java.util.List.of("nearest", "fifo"))),
+                        keys.choice("fleet.uberDispatch", java.util.List.of("nearest", "fifo", "central"))),
                 new Customers(
                         keys.decimal("customers.perMinute", 0, 100),
                         (int) keys.integer("customers.spawnEveryTicks", 1, 600),
                         keys.decimal("customers.rushHourFactor", 1, 50),
                         keys.decimal("customers.terminusShare", 0, 1),
                         keys.decimal("customers.offNetworkShare", 0, 1),
-                        (int) keys.integer("customers.transferMinutes", 0, 60)),
+                        (int) keys.integer("customers.transferMinutes", 0, 60),
+                        (int) keys.integer("customers.patienceMinutes", 10, 600)),
                 new Fares(
                         keys.decimal("fares.bus", 0, 50),
                         keys.decimal("fares.uberBase", 0, 50),

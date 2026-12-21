@@ -17,6 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.locks.LockSupport;
+import java.util.Comparator;
+import java.util.PriorityQueue;
+import com.transit.model.Time;
 
 /**
  * Le moteur de simulation : possède tous les agents et les fait avancer sur un thread dédié,
@@ -71,6 +74,7 @@ public final class Simulation implements Runnable {
         TripPlanner planner = new TripPlanner(map, settings.customers().transferMinutes());
         spawner = new CustomerSpawner(map, planner, random, settings.customers());
         publishSnapshot();
+        this.patienceTicks = (long) settings.customers().patienceMinutes() * Time.TICKS_PER_SIM_MINUTE;
     }
 
     /** Les bus d'une ligne s'appellent 14A, 14B... et sont répartis également sur l'aller-retour. */
@@ -130,7 +134,12 @@ public final class Simulation implements Runnable {
         customers.parallelStream().forEach(c -> c.boardIfPossible(tick));
 
         // 4. Bilan (un par un)
-        // TODO Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
+        // FAIT Q8 : seuls les clients dont l'échéance est passée sortent de la file
+        while (!expiries.isEmpty() && expiries.peek().tick() <= tick) {
+            if (expiries.poll().customer().giveUp(tick)) {
+                metrics.recordAbandon();
+            }
+        }
         // TODO Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
         eventLog.drain();
         customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
@@ -148,6 +157,10 @@ public final class Simulation implements Runnable {
     private long tickPeriodNanos() {
         return 1_000_000_000L / ((long) ticksPerSecond * speed);
     }
+    private record Expiry(Customer customer, long tick) {
+    }
+    private final PriorityQueue<Expiry> expiries = new PriorityQueue<>(Comparator.comparingLong(Expiry::tick));
+    private final long patienceTicks;
 
     public Snapshot snapshot() {
         return snapshot;

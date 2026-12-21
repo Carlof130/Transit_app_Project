@@ -34,6 +34,7 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
         waiting = List.copyOf(waiting);
         waitingByLine = Map.copyOf(waitingByLine);
         recentEvents = List.copyOf(recentEvents);
+
     }
 
     /** Prend la photo du monde à la fin d'un tick. Thread du moteur seulement. */
@@ -62,7 +63,8 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
                 metrics.transfers(), metrics.averageWaitMinutes(), metrics.longestWaitMinutes(),
                 metrics.averageTripMinutes(), fullBuses,
                 metrics.busFares(), metrics.busRevenueCents(), metrics.uberFares(), metrics.uberRevenueCents(),
-                metrics.averageTripPriceCents());
+                metrics.averageTripPriceCents(),
+                metrics.abandoned());
 
         return new Snapshot(tick, vehicles, waiting, waitingByLine, stats, recentEvents, System.nanoTime(), tickPeriodNanos);
     }
@@ -90,6 +92,7 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
                         double averageWaitMinutes, double longestWaitMinutes,
                         double averageTripMinutes, int fullBuses,
                         long busFares, long busRevenueCents, long uberFares, long uberRevenueCents,
-                        double averageTripPriceCents) {
+                        double averageTripPriceCents,
+                        long abandoned) {
     }
 }

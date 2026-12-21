@@ -31,7 +31,8 @@ public final class Customer implements Agent {
         /** Réservé par un Uber qui est en route. */
         ASSIGNED,
         IN_TRANSIT,
-        ARRIVED
+        ARRIVED,
+        GAVE_UP
     }
         private final EventLog eventLog;
 
@@ -156,6 +157,14 @@ public final class Customer implements Agent {
             paidCents += fares.busTripCents();
             metrics.recordBusFare(fares.busTripCents());
         }
+    }
+    /** Abandon : seulement si le client attend encore (ni réservé par un Uber, ni à bord). */
+    public boolean giveUp(long currentTick) {
+        if (state.compareAndSet(State.WAITING, State.GAVE_UP)) {
+            eventLog.publish(currentTick, "Client " + id + " abandonne après avoir trop attendu");
+            return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ commun
