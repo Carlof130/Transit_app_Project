@@ -167,16 +167,47 @@ Outils utiles dans IntelliJ : *Ctrl+B* (aller à la déclaration), *Alt+F7* (tro
 ## 9. `map` — la génération et SQLite
 1. Expliquez l'échantillonnage de Poisson de `RoadLayout.sampleIntersections`. Pourquoi les
    intersections ne forment-elles pas d'amas ?
+
+   > **Réponse :** `RoadLayout.sampleIntersections()` tire jusqu'à `30 000` points au hasard dans la carte et ne garde un candidat que si sa distance avec tous les points déjà placés est d'au moins `city.intersectionSpacing()`. Comme cette distance minimale est imposée partout, deux intersections ne peuvent jamais se coller, ce qui empêche la formation d'amas.
+
 2. En une phrase, quelle règle décide si deux intersections sont reliées par une route
    (`RoadLayout.gabrielGraph`) ? Lisez ensuite les tests `graphIsConnected` et
    `roadsNeverCrossOutsideIntersections` de `MapGeneratorTest` : que vérifient-ils, et comment ?
+
+   > **Réponse :** Deux intersections sont reliées par une route dans `gabrielGraph` si et seulement si le cercle ayant leur segment comme diamètre ne contient aucune autre intersection (`circleIsEmpty`). Dans `MapGeneratorTest`, `graphIsConnected` lance un parcours en largeur (`reachableFrom`) depuis le nœud `0` et vérifie qu'il visite tous les `map.nodeCount()` nœuds, tandis que `roadsNeverCrossOutsideIntersections` teste toutes les paires d'arêtes non adjacentes avec le produit vectoriel (`properlyIntersect`) pour vérifier qu'aucune route ne se croise en dehors d'une intersection.
+
 3. Quand `transit.db` est-il régénéré ? Qu'est-ce que l'« empreinte » stockée dans la table `meta` ?
+
+   > **Réponse :** `transit.db` est régénéré dans `MapStore.loadOrGenerate()` quand le fichier n'existe pas encore, quand la table `meta` est absente, ou quand l'empreinte stockée ne correspond pas à celle demandée. L'empreinte (`fingerprint`) est une chaîne de texte de la forme `"v" + SCHEMA_VERSION + " seed=" + seed + " " + city` qui résume la version du générateur, la graine et les réglages de la ville.
+
 4. Pourquoi la simulation ne fait-elle **aucun** accès à SQLite pendant qu'elle tourne ?
+
+   > **Réponse :** Parce que les accès disque et les requêtes SQL sont beaucoup trop lents et imprévisibles par rapport à la mémoire vive (RAM) : faire des requêtes SQL à chaque tick ralentirait la boucle de `Simulation` et ferait chuter le rythme du moteur sous la cible.
 
 ## 10. Questions transversales
 1. Dessinez le graphe des dépendances entre les 9 paquetages. Pourquoi aucune flèche ne remonte-t-elle
    vers `ui` ?
+
+   > **Réponse :**
+   > ```text
+   > model <--- metrics
+   > model, graph, settings <--- map
+   > model, graph, settings <--- trip
+   > model, trip, metrics, engine (EventLog) <--- agent
+   > model, settings, trip, metrics, agent <--- engine
+   > model, settings, trip, agent, engine <--- ui
+   > ```
+   > Aucune flèche ne remonte vers `ui` pour séparer la logique métier/simulation de l'affichage : le moteur et les agents peuvent tourner tout seuls (par exemple dans les tests JUnit) sans dépendre de Swing, tandis que l'interface se contente d'observer les `Snapshot` publiés.
+
 2. Choisissez une classe que vous trouvez bien écrite et une que vous trouvez difficile à lire.
    Justifiez avec les règles de clean code de [`ETUDIANTS.md`](ETUDIANTS.md).
+
+   > **Réponse :**
+   > * **Classe bien écrite : `Fares`** — Elle est courte, immuable (`record`), ne fait qu'une seule responsabilité claire, utilise des constantes explicites (`CENTS_PER_DOLLAR`) sans nombres magiques, a des méthodes bien nommées (`uberRideCents`) avec Javadoc en français et évite les bugs d'arrondi en travaillant en `long`.
+   > * **Classe plus difficile à lire : `DashboardPanel`** — Elle mélange beaucoup de responsabilités dans la même classe : construction de toute la mise en page Swing, écouteurs de boutons, mesure du rythme réel du moteur (`measuredTicksPerSecond`), et formatage de plusieurs blocs de statistiques.
+
 3. Si vous deviez ajouter un troisième mode de transport (vélo en libre-service), quelles classes
    faudrait-il créer ou modifier ?
+
+   > **Réponse :** Il faudrait ajouter la configuration de la flotte et des tarifs de vélos dans `Settings` et `simulation.properties`, créer un `BikeRide` qui implémente `Ride` (et l'ajouter à `permits`), adapter `TripPlanner` et `CustomerSpawner` pour proposer ce mode, créer l'agent/les stations dans `agent` (avec gestion atomique des vélos disponibles) et mettre à jour `Customer`, ajouter les compteurs dans `Metrics` et `Snapshot`, et enfin ajouter le rendu des vélos et de la file dans `SimulationPanel` et `VehicleRenderer`.
+
