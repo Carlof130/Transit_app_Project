@@ -34,4 +34,13 @@ class SnapshotTest {
         assertFalse(byLine.containsKey(0), "Uber customers (line 0) must not be counted");
         assertThrows(UnsupportedOperationException.class, () -> byLine.put(999, 1));
     }
+
+    @Test
+    void waitingByLineIsEmptyBeforeCustomersArrive() {
+        Simulation simulation = new Simulation(TestMaps.defaultCity(), Settings.defaults());
+        Map<Integer, Integer> byLine = simulation.snapshot().waitingByLine();
+
+        assertTrue(byLine.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> byLine.put(1, 1));
+    }
 }
