@@ -63,12 +63,12 @@ public final class Simulation implements Runnable {
     private volatile boolean paused;
     private volatile Snapshot snapshot;
 
-    public Simulation(CityMap map, Dispatcher dispatcher, boolean centralDispatch, Settings settings) {
-        this.dispatcher = new Dispatcher(map);
-        this.centralDispatch = "central".equals(settings.fleet().uberDispatch());
+    public Simulation(CityMap map, Settings settings) {
         Random random = new Random(settings.seed());
         this.ticksPerSecond = settings.ticksPerSecond();
         this.fares = Fares.of(settings.fares());
+        this.dispatcher = new Dispatcher(map);
+        this.centralDispatch = "central".equals(settings.fleet().uberDispatch());
         addBuses(map, settings.fleet());
         List<Integer> intersections = map.intersectionIds();
         for (int i = 1; i <= settings.fleet().ubers(); i++) {
@@ -149,9 +149,11 @@ public final class Simulation implements Runnable {
         }
         // TODO Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
         eventLog.drain();
-        customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
+        customers.removeIf(c -> c.state() == Customer.State.ARRIVED || c.state() == Customer.State.GAVE_UP);
         for (List<Ride> trip : spawner.nextTrips()) {
-            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares, eventLog));
+            Customer customer = new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares, eventLog);
+            customers.add(customer);
+            expiries.add(new Expiry(customer, tick + patienceTicks));
             metrics.recordSpawn();
         }
         publishSnapshot();
